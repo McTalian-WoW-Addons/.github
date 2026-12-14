@@ -47,7 +47,7 @@ usage() {
   echo "  --revert       Set GitHub's defaults (COMMIT_OR_PR_TITLE/COMMIT_MESSAGES)"
   echo "  --dry-run      Show what would happen without making changes"
   echo "  --help         Show this help message"
-  exit 1
+  exit "${1:-1}"
 }
 
 die() {
@@ -151,7 +151,7 @@ main() {
         only="$2"
         shift 2
         ;;
-      --help|-h) usage ;;
+      --help|-h) usage 0 ;;
       -*)        echo "Unknown option: $1"; usage ;;
       *)
         [[ -z "$target" ]] || die "Only one repo name is allowed (use --all --only a,b,c)"
@@ -198,11 +198,14 @@ main() {
     [[ -n "$repos" ]] || die "No repos found in $ORG (or insufficient permissions)"
 
     # A misspelled --only name fails before anything is changed
+    # GitHub repo names ignore case, so match that way and keep the listed name
     if [[ -n "$only" ]]; then
+      local listed only_listed=()
       for name in "${only_repos[@]}"; do
-        grep -qxF -- "$name" <<<"$repos" || die "Repository $ORG/$name not found"
+        listed=$(grep -ixF -- "$name" <<<"$repos") || die "Repository $ORG/$name not found"
+        only_listed+=("$listed")
       done
-      repos=$(printf '%s\n' "${only_repos[@]}" | sort -u)
+      repos=$(printf '%s\n' "${only_listed[@]}" | sort -u)
     fi
 
     while IFS= read -r repo; do
